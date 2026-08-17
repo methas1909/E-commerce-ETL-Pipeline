@@ -1,0 +1,4 @@
+# Core (versions governed by the Airflow constraints file, see Dockerfile)
+apache-airflow==2.7.3
+apache-airflow-providers-postgres
+apache-airflow-providers-http

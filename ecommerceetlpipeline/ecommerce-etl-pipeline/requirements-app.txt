@@ -1,0 +1,20 @@
+# Data Processing
+pandas==2.0.3
+numpy==1.24.3
+sqlalchemy==1.4.48
+psycopg2-binary==2.9.7
+
+# HTTP & API
+requests==2.31.0
+aiohttp==3.8.5
+
+# Configuration
+python-dotenv==1.0.0
+pyyaml==6.0.1
+
+# Logging
+python-logging-loki==0.3.1
+
+# Utils
+click==8.1.7
+tabulate==0.9.0
