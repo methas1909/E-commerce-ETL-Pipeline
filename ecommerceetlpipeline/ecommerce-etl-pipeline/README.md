@@ -235,7 +235,7 @@ SOURCE_DB_PASSWORD=password
 SOURCE_DB_NAME=source
 
 # Database - Warehouse
-WAREHOUSE_DB_HOST=postgres-warehouse
+WAREHOUSE_DB_HOST=localhost
 WAREHOUSE_DB_PORT=5432
 WAREHOUSE_DB_USER=warehouse
 WAREHOUSE_DB_PASSWORD=warehouse123

@@ -198,9 +198,6 @@ LEFT JOIN fact_order_items foi ON dp.product_key = foi.product_key
 GROUP BY dp.product_id, dp.product_name, dp.category, dp.price;
 
 -- Grant permissions
--- Create user warehouse
-CREATE USER warehouse WITH PASSWORD 'warehouse';
-
--- Grant permissions
+-- Note: the 'warehouse' user is already created by POSTGRES_USER in docker-compose.yml
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO warehouse;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO warehouse;

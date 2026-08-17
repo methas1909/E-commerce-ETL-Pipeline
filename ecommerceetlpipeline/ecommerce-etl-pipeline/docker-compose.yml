@@ -8,13 +8,30 @@ services:
       POSTGRES_USER: airflow
       POSTGRES_PASSWORD: airflow
       POSTGRES_DB: airflow
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./sql/init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - etl-network
+
+  postgres-source:
+    image: postgres:15
+    container_name: etl-postgres-source
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: source
+    ports:
+      - "5434:5432"
+    volumes:
+      - source_data:/var/lib/postgresql/data
+      - ./sql/init-source:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,9 +46,10 @@ services:
       POSTGRES_PASSWORD: warehouse123
       POSTGRES_DB: warehouse
     ports:
-      - "5433:5432"
+      - "5432:5432"
     volumes:
       - warehouse_data:/var/lib/postgresql/data
+      - ./sql/init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U warehouse"]
       interval: 10s
@@ -94,12 +112,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: airflow scheduler
+    command: >
+      bash -c "airflow db check-migrations --migration-wait-timeout 120 &&
+               airflow scheduler"
     networks:
       - etl-network
 
 volumes:
   postgres_data:
+  source_data:
   warehouse_data:
 
 networks:
