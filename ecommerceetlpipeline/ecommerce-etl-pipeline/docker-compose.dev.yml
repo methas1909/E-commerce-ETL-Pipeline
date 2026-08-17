@@ -1,76 +1,85 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:15
-    container_name: etl-postgres
+    container_name: etl-postgres-dev
     environment:
       POSTGRES_USER: airflow
       POSTGRES_PASSWORD: airflow
       POSTGRES_DB: airflow
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data_dev:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U airflow"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - etl-network
+      - etl-network-dev
 
   postgres-source:
     image: postgres:15
-    container_name: etl-postgres-source
+    container_name: etl-postgres-source-dev
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: source
+      POSTGRES_USER: ${SOURCE_DB_USER}
+      POSTGRES_PASSWORD: ${SOURCE_DB_PASSWORD}
+      POSTGRES_DB: ${SOURCE_DB_NAME}
     ports:
-      - "5434:5432"
+      - "${SOURCE_DB_PORT}:5432"
     volumes:
-      - source_data:/var/lib/postgresql/data
+      - source_data_dev:/var/lib/postgresql/data
       - ./sql/init-source:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${SOURCE_DB_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - etl-network
+      - etl-network-dev
 
   postgres-warehouse:
     image: postgres:15
-    container_name: etl-warehouse
+    container_name: etl-warehouse-dev
     environment:
-      POSTGRES_USER: warehouse
-      POSTGRES_PASSWORD: warehouse123
-      POSTGRES_DB: warehouse
+      POSTGRES_USER: ${WAREHOUSE_DB_USER}
+      POSTGRES_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
+      POSTGRES_DB: ${WAREHOUSE_DB_NAME}
     ports:
-      - "5432:5432"
+      - "${WAREHOUSE_DB_PORT}:5432"
     volumes:
-      - warehouse_data:/var/lib/postgresql/data
+      - warehouse_data_dev:/var/lib/postgresql/data
       - ./sql/init:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U warehouse"]
+      test: ["CMD-SHELL", "pg_isready -U ${WAREHOUSE_DB_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - etl-network
+      - etl-network-dev
 
   airflow-webserver:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: etl-airflow-webserver
+    container_name: etl-airflow-webserver-dev
     environment:
       AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql://airflow:airflow@postgres:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
       AIRFLOW__CORE__LOAD_DEFAULT_CONNECTIONS: 'False'
+      ENVIRONMENT: development
+      SOURCE_DB_HOST: postgres-source
+      SOURCE_DB_PORT: 5432
+      SOURCE_DB_USER: ${SOURCE_DB_USER}
+      SOURCE_DB_PASSWORD: ${SOURCE_DB_PASSWORD}
+      SOURCE_DB_NAME: ${SOURCE_DB_NAME}
+      WAREHOUSE_DB_HOST: postgres-warehouse
+      WAREHOUSE_DB_PORT: 5432
+      WAREHOUSE_DB_USER: ${WAREHOUSE_DB_USER}
+      WAREHOUSE_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
+      WAREHOUSE_DB_NAME: ${WAREHOUSE_DB_NAME}
     ports:
-      - "8080:8080"
+      - "${AIRFLOW_WEB_PORT:-8080}:8080"
     volumes:
       - ./dags:/opt/airflow/dags
       - ./src:/opt/airflow/src
@@ -82,10 +91,10 @@ services:
         condition: service_healthy
     command: >
       bash -c "airflow db init &&
-               airflow users create --username admin --password admin --firstname Admin --lastname Admin --role Admin --email admin@example.com &&
+               airflow users create --username ${AIRFLOW_ADMIN_USER:-admin} --password ${AIRFLOW_ADMIN_PASSWORD:-admin} --firstname Admin --lastname Admin --role Admin --email admin@example.com &&
                airflow webserver -p 8080"
     networks:
-      - etl-network
+      - etl-network-dev
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 30s
@@ -96,13 +105,24 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: etl-airflow-scheduler
+    container_name: etl-airflow-scheduler-dev
     environment:
       AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql://airflow:airflow@postgres:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
       AIRFLOW__CORE__LOAD_DEFAULT_CONNECTIONS: 'False'
+      ENVIRONMENT: development
+      SOURCE_DB_HOST: postgres-source
+      SOURCE_DB_PORT: 5432
+      SOURCE_DB_USER: ${SOURCE_DB_USER}
+      SOURCE_DB_PASSWORD: ${SOURCE_DB_PASSWORD}
+      SOURCE_DB_NAME: ${SOURCE_DB_NAME}
+      WAREHOUSE_DB_HOST: postgres-warehouse
+      WAREHOUSE_DB_PORT: 5432
+      WAREHOUSE_DB_USER: ${WAREHOUSE_DB_USER}
+      WAREHOUSE_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
+      WAREHOUSE_DB_NAME: ${WAREHOUSE_DB_NAME}
     volumes:
       - ./dags:/opt/airflow/dags
       - ./src:/opt/airflow/src
@@ -116,13 +136,13 @@ services:
       bash -c "airflow db check-migrations --migration-wait-timeout 120 &&
                airflow scheduler"
     networks:
-      - etl-network
+      - etl-network-dev
 
 volumes:
-  postgres_data:
-  source_data:
-  warehouse_data:
+  postgres_data_dev:
+  source_data_dev:
+  warehouse_data_dev:
 
 networks:
-  etl-network:
+  etl-network-dev:
     driver: bridge

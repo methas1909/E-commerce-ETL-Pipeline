@@ -139,31 +139,37 @@ git clone https://github.com/methas1909/ecommerce-etl-pipeline.git
 cd ecommerce-etl-pipeline
 ```
 
-### 2. Set Up Environment Variables
+### 2. Environment Variables
 
-```bash
-cp .env.example .env
-# Edit .env with your configuration
-```
+Dev and prod run as fully separate Docker Compose stacks, each with its own `.env` file, containers, volumes, and ports (so both can run side-by-side on the same machine).
+
+- **Dev**: `.env.dev` is already committed with safe local defaults — nothing to edit to get started.
+- **Prod**: copy the template and fill in real secrets (this file is gitignored, never commit it):
+  ```bash
+  cp .env.prod.example .env.prod
+  # Edit .env.prod with real credentials
+  ```
 
 ### 3. Start Docker Containers
 
 ```bash
-docker-compose up --build -d
+# Dev
+docker compose -f docker-compose.dev.yml --env-file .env.dev up --build -d
+
+# Prod
+docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 ```
 
 ### 4. Access Airflow UI
 
-- **URL**: http://localhost:8080
-- **Username**: `admin`
-- **Password**: `admin`
+- **Dev**: http://localhost:8080 (`admin` / `admin`)
+- **Prod**: http://localhost:8081 (credentials from `.env.prod`)
 
 ### 5. Trigger the DAG
 
 ```bash
-# Via CLI
-docker-compose exec airflow-scheduler \
-  airflow dags trigger ecommerce_etl_pipeline
+# Via CLI (dev)
+docker exec etl-airflow-scheduler-dev airflow dags trigger ecommerce_etl_pipeline
 
 # Or via UI: Click "Trigger DAG" button
 ```
@@ -171,9 +177,13 @@ docker-compose exec airflow-scheduler \
 ### 6. View Results in PostgreSQL
 
 ```bash
-docker-compose exec postgres-warehouse psql \
+# Dev warehouse DB is published on localhost:5432
+docker exec etl-warehouse-dev psql \
   -U warehouse -d warehouse \
   -c "SELECT * FROM fact_orders LIMIT 10;"
+
+# Prod DBs are not published to the host (network-internal only) - use docker exec
+docker exec etl-warehouse-prod psql -U warehouse -d warehouse -c "SELECT 1;"
 ```
 
 ---
@@ -199,8 +209,10 @@ ecommerce-etl-pipeline/
 │   └── loaders/                    # Data loading modules
 │       └── warehouse_loader.py    # Load to warehouse
 ├── sql/                            # SQL scripts
-│   └── init/
-│       └── 01_create_schema.sql   # Database schema
+│   ├── init/
+│   │   └── 01_create_schema.sql   # Warehouse schema (dim/fact/raw tables)
+│   └── init-source/
+│       └── 01_create_source_schema.sql  # Source OLTP schema
 ├── tests/                          # Unit & integration tests
 │   ├── test_data_cleaner.py
 │   └── test_data_transformer.py
@@ -211,11 +223,13 @@ ecommerce-etl-pipeline/
 ├── data/                           # Data directory
 │   ├── raw/                       # Raw extracted data
 │   └── processed/                 # Processed data
-├── docker-compose.yml             # Docker services
+├── docker-compose.dev.yml         # Dev stack (own containers/volumes/ports)
+├── docker-compose.prod.yml        # Prod stack (own containers/volumes/ports)
 ├── Dockerfile                      # Airflow image
 ├── requirements.txt                # Python dependencies
 ├── README.md                       # This file
-├── .env.example                    # Environment template
+├── .env.dev                        # Dev environment values (committed)
+├── .env.prod.example               # Prod environment template
 ├── .gitignore                      # Git ignore file
 └── LICENSE                         # MIT License
 ```
@@ -224,12 +238,14 @@ ecommerce-etl-pipeline/
 
 ## ⚙️ Configuration
 
-### Environment Variables (.env)
+### Environment Variables
+
+Dev (`.env.dev`, committed) and prod (`.env.prod`, gitignored — copy from `.env.prod.example`) are separate files feeding separate Compose stacks:
 
 ```bash
 # Database - Source
 SOURCE_DB_HOST=localhost
-SOURCE_DB_PORT=5432
+SOURCE_DB_PORT=5434
 SOURCE_DB_USER=postgres
 SOURCE_DB_PASSWORD=password
 SOURCE_DB_NAME=source
@@ -347,9 +363,9 @@ Current test coverage: **85%+**
 ### View Logs
 
 ```bash
-# Docker logs
-docker-compose logs -f airflow-scheduler
-docker-compose logs -f airflow-webserver
+# Docker logs (dev)
+docker compose -f docker-compose.dev.yml logs -f airflow-scheduler
+docker compose -f docker-compose.dev.yml logs -f airflow-webserver
 
 # Local logs
 tail -f logs/etl_pipeline.log
